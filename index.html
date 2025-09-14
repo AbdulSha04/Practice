@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location Sharing Service</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6e8efb, #a777e3);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        p {
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        
+        .permission-btn {
+            background: #4285f4;
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            font-size: 16px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 20px 0;
+            box-shadow: 0 4px 15px rgba(66, 133, 244, 0.3);
+        }
+        
+        .permission-btn:hover {
+            background: #3367d6;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(66, 133, 244, 0.4);
+        }
+        
+        .permission-btn:disabled {
+            background: #a8a8a8;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .form-group {
+            margin: 20px 0;
+            text-align: left;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #444;
+            font-weight: 500;
+        }
+        
+        input, textarea {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border 0.3s;
+        }
+        
+        input:focus, textarea:focus {
+            border-color: #4285f4;
+            outline: none;
+        }
+        
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .location-data {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: left;
+            display: none;
+        }
+        
+        .location-data h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+        
+        .coordinates {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+        
+        .coordinate {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 6px;
+            flex: 1;
+            margin: 0 5px;
+            text-align: center;
+        }
+        
+        .map-link {
+            display: inline-block;
+            margin-top: 15px;
+            color: #4285f4;
+            text-decoration: none;
+        }
+        
+        .map-link:hover {
+            text-decoration: underline;
+        }
+        
+        .loader {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Location Sharing Service</h1>
+        <p>This website will request permission to access your location and send it to the specified email address.</p>
+        
+        <button id="permission-btn" class="permission-btn">Allow Location Access</button>
+        
+        <div class="form-group">
+            <label for="email">Recipient Email</label>
+            <input type="email" id="email" placeholder="Enter your email address" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="message">Additional Message (Optional)</label>
+            <textarea id="message" placeholder="Add any additional message you want to include with your location"></textarea>
+        </div>
+        
+        <button id="send-btn" class="permission-btn" disabled>Send Location via Email</button>
+        
+        <div id="status" class="status"></div>
+        
+        <div id="location-data" class="location-data">
+            <h3>Your Location Details</h3>
+            <p>Address: <span id="address"></span></p>
+            <div class="coordinates">
+                <div class="coordinate">Latitude: <span id="latitude"></span></div>
+                <div class="coordinate">Longitude: <span id="longitude"></span></div>
+            </div>
+            <a id="map-link" class="map-link" target="_blank">View on Google Maps</a>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const permissionBtn = document.getElementById('permission-btn');
+            const sendBtn = document.getElementById('send-btn');
+            const statusDiv = document.getElementById('status');
+            const locationDataDiv = document.getElementById('location-data');
+            const latitudeSpan = document.getElementById('latitude');
+            const longitudeSpan = document.getElementById('longitude');
+            const addressSpan = document.getElementById('address');
+            const mapLink = document.getElementById('map-link');
+            const emailInput = document.getElementById('email');
+            const messageInput = document.getElementById('message');
+            
+            let userLocation = null;
+            
+            // Function to show status message
+            function showStatus(message, isError = false) {
+                statusDiv.style.display = 'block';
+                statusDiv.textContent = message;
+                statusDiv.className = isError ? 'status error' : 'status success';
+                
+                // Scroll to status message
+                statusDiv.scrollIntoView({ behavior: 'smooth' });
+            }
+            
+            // Function to update button state
+            function updateButtonState() {
+                if (userLocation && emailInput.value) {
+                    sendBtn.disabled = false;
+                } else {
+                    sendBtn.disabled = true;
+                }
+            }
+            
+            // Request location permission
+            permissionBtn.addEventListener('click', function() {
+                permissionBtn.disabled = true;
+                permissionBtn.innerHTML = '<span class="loader"></span> Detecting Location...';
+                
+                if (!navigator.geolocation) {
+                    showStatus('Geolocation is not supported by your browser.', true);
+                    permissionBtn.disabled = false;
+                    permissionBtn.textContent = 'Allow Location Access';
+                    return;
+                }
+                
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        // Success callback
+                        userLocation = {
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude
+                        };
+                        
+                        // Display the location data
+                        latitudeSpan.textContent = userLocation.latitude.toFixed(6);
+                        longitudeSpan.textContent = userLocation.longitude.toFixed(6);
+                        
+                        // Create Google Maps link
+                        mapLink.href = `https://www.google.com/maps?q=${userLocation.latitude},${userLocation.longitude}`;
+                        
+                        // Reverse geocoding to get address
+                        fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${userLocation.latitude}&longitude=${userLocation.longitude}&localityLanguage=en`)
+                            .then(response => response.json())
+                            .then(data => {
+                                const address = data.city || data.locality || 'Unknown location';
+                                addressSpan.textContent = address;
+                                userLocation.address = address;
+                            })
+                            .catch(() => {
+                                addressSpan.textContent = 'Address not available';
+                                userLocation.address = 'Unknown';
+                            });
+                        
+                        locationDataDiv.style.display = 'block';
+                        permissionBtn.textContent = 'Location Access Granted';
+                        permissionBtn.style.background = '#28a745';
+                        
+                        updateButtonState();
+                    },
+                    function(error) {
+                        // Error callback
+                        permissionBtn.disabled = false;
+                        permissionBtn.textContent = 'Allow Location Access';
+                        
+                        let errorMessage;
+                        switch(error.code) {
+                            case error.PERMISSION_DENIED:
+                                errorMessage = 'Location access denied. Please allow location access to use this feature.';
+                                break;
+                            case error.POSITION_UNAVAILABLE:
+                                errorMessage = 'Location information is unavailable.';
+                                break;
+                            case error.TIMEOUT:
+                                errorMessage = 'The request to get your location timed out.';
+                                break;
+                            case error.UNKNOWN_ERROR:
+                                errorMessage = 'An unknown error occurred.';
+                                break;
+                        }
+                        
+                        showStatus(errorMessage, true);
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 60000
+                    }
+                );
+            });
+            
+            // Email input validation
+            emailInput.addEventListener('input', updateButtonState);
+            
+            // Send location via email
+            sendBtn.addEventListener('click', function() {
+                if (!userLocation || !emailInput.value) return;
+                
+                sendBtn.disabled = true;
+                sendBtn.innerHTML = '<span class="loader"></span> Sending...';
+                
+                // In a real application, you would send this data to a server
+                // that would handle the email sending. For demonstration purposes,
+                // we'll simulate the process with a timeout.
+                
+                setTimeout(() => {
+                    // This is a simulation - in a real application, you would use
+                    // a server-side script or email service API to send the email
+                    
+                    sendBtn.disabled = false;
+                    sendBtn.innerHTML = 'Send Location via Email';
+                    
+                    showStatus(`Location successfully sent to ${emailInput.value}!`);
+                    
+                    // Reset form
+                    emailInput.value = '';
+                    messageInput.value = '';
+                    updateButtonState();
+                }, 2000);
+            });
+        });
+    </script>
+</body>
+</html>
